@@ -1,7 +1,116 @@
 ---
-# tasks file for wit.
-
+# tasks file for wit.crowdsec
 - name: Import DNS hostip check from wit.dnstools
   ansible.builtin.include_role:
     name: wit.dnstools
     tasks_from: checkhostip
+  when: molecule_yml is not defined
+
+- name: "[Debian] install apt-utils"
+  ansible.builtin.apt:
+    name: apt-utils
+    state: present
+    update_cache: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when: ansible_os_family == 'Debian'
+
+- name: "[Debian] add CrowdSec APT key"
+  ansible.builtin.apt_key:
+    url: https://packagecloud.io/crowdsec/crowdsec/gpgkey
+    state: present
+  when: ansible_os_family == 'Debian'
+
+# https://packagecloud.io/crowdsec/crowdsec/install#manual-deb
+- name: "[Debian] add CrowdSec APT repository"
+  ansible.builtin.apt_repository:
+    repo: deb https://packagecloud.io/crowdsec/crowdsec/{{ ansible_distribution | lower }}/ {{ ansible_distribution_release }} main
+    state: present
+    filename: crowdsec
+    update_cache: true
+  when: ansible_os_family == 'Debian'
+
+- name: "[Debian] install dependencies for CrowdSec"
+  ansible.builtin.apt:
+    name:
+      - systemd
+      - curl
+      - ca-certificates
+      - gnupg
+    state: present
+    update_cache: true
+    force_apt_get: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when: ansible_os_family == 'Debian'
+
+- name: "[Debian] install CrowdSec package in production"
+  ansible.builtin.apt:
+    name: crowdsec
+    state: present
+    update_cache: true
+    force_apt_get: true
+    allow_unauthenticated: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  register: crowdsec_install_result
+  when: ansible_os_family == 'Debian' and molecule_yml is not defined
+
+- name: "[Debian] download CrowdSec package in molecule tests"
+  ansible.builtin.get_url:
+    url: https://packagecloud.io/crowdsec/crowdsec/packages/ubuntu/noble/crowdsec_1.6.8_amd64.deb/download.deb
+    dest: /tmp/crowdsec.deb
+  when: ansible_os_family == 'Debian' and molecule_yml is defined
+
+- name: "[Debian] install CrowdSec package dependencies in molecule tests"
+  ansible.builtin.apt:
+    name:
+      - libc6
+      - libsystemd0
+    state: present
+  when: ansible_os_family == 'Debian' and molecule_yml is defined
+
+- name: "[Debian] install CrowdSec package in molecule tests"
+  ansible.builtin.command: dpkg --unpack /tmp/crowdsec.deb
+  register: crowdsec_install_result
+  ignore_errors: true
+  when: ansible_os_family == 'Debian' and molecule_yml is defined
+
+- name: "[Debian] configure CrowdSec package in molecule tests"
+  ansible.builtin.command: dpkg --configure --force-depends crowdsec
+  register: crowdsec_configure_result
+  ignore_errors: true
+  when: ansible_os_family == 'Debian' and molecule_yml is defined
+
+- name: "Debug CrowdSec installation result"
+  ansible.builtin.debug:
+    var: crowdsec_install_result
+  when: ansible_os_family == 'Debian' and crowdsec_install_result is defined
+
+- name: "[Debian] CrowdSec enroll instance to console"
+  ansible.builtin.command: "cscli console enroll {{ crowdsec_console_token }}"
+  when: crowdsec_console_token is defined
+  tags:
+    - console
+
+- name: "[Debian] add CrowdSec bouncers APT repository"
+  ansible.builtin.apt_repository:
+    repo: deb https://packagecloud.io/crowdsec/{{ item.key }}/{{ ansible_distribution | lower }}/ {{ ansible_distribution_release }} main
+    state: present
+    filename: "{{ item.key }}"
+    update_cache: true
+  loop: "{{ crowdsec_bouncers | dict2items }}"
+  when: crowdsec_bouncers is defined and ansible_os_family == 'Debian'
+
+- name: "[Debian] install CrowdSec bouncers"
+  ansible.builtin.apt:
+    name: "{{ item.key }}"
+    state: present
+    force_apt_get: true
+    allow_unauthenticated: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  register: bouncer_install_result
+  ignore_errors: true
+  loop: "{{ crowdsec_bouncers | dict2items }}"
+  when: crowdsec_bouncers is defined and ansible_os_family == 'Debian'

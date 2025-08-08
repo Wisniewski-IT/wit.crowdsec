@@ -1,7 +1,14 @@
 ---
 - name: Converge
   hosts: all
+  become: true
+  vars:
+    crowdsec_bouncers:
+      crowdsec-firewall-bouncer:
+        version: v0.0.12
+      crowdsec-nginx-bouncer:
+        version: v0.0.8
   tasks:
-    - name: "Include wit."
+    - name: "Include wit.crowdsec"
       include_role:
-        name: "wit."
+        name: "wit.crowdsec"

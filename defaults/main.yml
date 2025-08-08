@@ -1,2 +1,30 @@
 ---
-# defaults file for wit.
+# defaults file for wit.crowdsec
+# https://github.com/crowdsecurity/crowdsec/releases/download/v1.0.13/
+crowdsec_download_baseurl: https://github.com/crowdsecurity/crowdsec/releases/download/
+crowdsec_tarball: crowdsec-release.tgz
+crowdsec_install_target_dir: /var/tmp
+crowdsec_config_file_base: /etc/crowdsec
+crowdsec_install_dir_agent: /usr/local/bin/
+crowdsec_install_dir_bouncer: /usr/local/bin
+
+crowdsec_bouncers:
+  cs-firewall-bouncer:
+    version: latest
+
+## configuration for default bouncers
+crowdsec_bouncers_official:
+  crowdsec-firewall-bouncer:
+    base_url: https://github.com/crowdsecurity/cs-firewall-bouncer/releases/download/
+    tarball: crowdsec-firewall-bouncer.tgz
+    deb: crowdsec-firewall-bouncer-nftables
+    ansible.builtin.dnf: crowdsec-firewall-bouncer-nftables
+  crowdsec-nginx-bouncer:
+    base_url: https://github.com/crowdsecurity/cs-nginx-bouncer/releases/download/
+    tarball: crowdsec-nginx-bouncer.tgz
+    deb: crowdsec-nginx-bouncer
+  crowdsec-custom-bouncer:
+    base_url: https://github.com/crowdsecurity/cs-custom-bouncer/releases/download/
+    tarball: crowdsec-custom-bouncer.tgz
+    deb: crowdsec-custom-bouncer
+    ansible.builtin.dnf: crowdsec-custom-bouncer

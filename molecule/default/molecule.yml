@@ -2,13 +2,30 @@
 dependency:
   name: galaxy
 driver:
-  name: podman
+  name: docker
 platforms:
   - name: instance
-    image: docker.io/pycontribs/centos:8
+    image: quay.io/ansible/ubuntu2404-test-container:main
     pre_build_image: true
+    privileged: true
+    prepare: |
+      apt-get update
+      apt-get install -y apt-utils
+      bash /etc/ansible/roles/wit.crowdsec/molecule/default/preinstall.sh
 provisioner:
   name: ansible
+  inventory:
+    host_vars:
+      instance:
+        ansible_user: root
+        ansible_become: true
+        ansible_become_method: sudo
+        ansible_become_flags: "-E -H -n"
+  env:
+    ANSIBLE_REMOTE_TMP: /tmp/ansible-remote
+  config_options:
+    defaults:
+      remote_tmp: /tmp/ansible-remote
 verifier:
   name: ansible
 lint: |

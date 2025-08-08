@@ -1,2 +1,6 @@
 ---
-# handlers file for wit.
+# handlers file for wit.crowdsec
+- name: Reload crowdsec
+  ansible.builtin.service:
+    name: crowdsec
+    state: reloaded
