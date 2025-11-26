@@ -46,7 +46,7 @@
 
 - name: "[Debian] install CrowdSec package in production"
   ansible.builtin.apt:
-    name: crowdsec
+    name: "{{ crowdsec_package }}"
     state: present
     update_cache: true
     force_apt_get: true
@@ -93,6 +93,62 @@
   tags:
     - console
 
+- name: "[Debian] install CrowdSec firewall bouncer (iptables) from distro package"
+  ansible.builtin.apt:
+    name: crowdsec-firewall-bouncer-iptables
+    state: present
+    update_cache: true
+    force_apt_get: true
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  when:
+    - ansible_os_family == 'Debian'
+    - crowdsec_bouncers is defined
+    - "'cs-firewall-bouncer' in crowdsec_bouncers"
+
+- name: "[Debian] update CrowdSec hub when country blocklist is defined"
+  ansible.builtin.command: cscli hub update
+  when:
+    - ansible_os_family == 'Debian'
+    - crowdsec_country_blocklist is defined
+    - crowdsec_country_blocklist | length > 0
+
+- name: "[Debian] install CrowdSec GeoIP enricher parser when country blocklist is defined"
+  ansible.builtin.command: cscli parsers install crowdsecurity/geoip-enrich
+  register: crowdsec_geoip_install
+  failed_when: false
+  when:
+    - ansible_os_family == 'Debian'
+    - crowdsec_country_blocklist is defined
+    - crowdsec_country_blocklist | length > 0
+
+- name: "[Debian] add CrowdSec country blocklist decisions"
+  ansible.builtin.command: "cscli decisions add --scope Country --value {{ item }} --duration {{ crowdsec_country_blocklist_duration }}"
+  loop: "{{ crowdsec_country_blocklist }}"
+  when:
+    - ansible_os_family == 'Debian'
+    - crowdsec_country_blocklist is defined
+    - crowdsec_country_blocklist | length > 0
+
+- name: "Install additional CrowdSec scenarios when configured"
+  ansible.builtin.command: "cscli scenarios install {{ item }}"
+  loop: "{{ crowdsec_scenarios }}"
+  register: crowdsec_scenarios_install
+  failed_when: false
+  when:
+    - crowdsec_scenarios is defined
+    - crowdsec_scenarios | length > 0
+
+- name: "[Debian] manage CrowdSec IP whitelist"
+  ansible.builtin.template:
+    src: whitelists.yaml.j2
+    dest: /etc/crowdsec/parsers/s02-enrich/whitelists.yaml
+    owner: root
+    group: root
+    mode: "0644"
+  when: ansible_os_family == 'Debian'
+  notify: Reload crowdsec
+
 - name: "[Debian] add CrowdSec bouncers APT repository"
   ansible.builtin.apt_repository:
     repo: deb https://packagecloud.io/crowdsec/{{ item.key }}/{{ ansible_distribution | lower }}/ {{ ansible_distribution_release }} main
@@ -100,7 +156,7 @@
     filename: "{{ item.key }}"
     update_cache: true
   loop: "{{ crowdsec_bouncers | dict2items }}"
-  when: crowdsec_bouncers is defined and ansible_os_family == 'Debian'
+  when: crowdsec_bouncers is defined and ansible_os_family == 'Debian' and item.key != 'cs-firewall-bouncer'
 
 - name: "[Debian] install CrowdSec bouncers"
   ansible.builtin.apt:
@@ -113,4 +169,4 @@
   register: bouncer_install_result
   ignore_errors: true
   loop: "{{ crowdsec_bouncers | dict2items }}"
-  when: crowdsec_bouncers is defined and ansible_os_family == 'Debian'
+  when: crowdsec_bouncers is defined and ansible_os_family == 'Debian' and item.key != 'cs-firewall-bouncer'

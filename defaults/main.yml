@@ -7,10 +7,18 @@ crowdsec_install_target_dir: /var/tmp
 crowdsec_config_file_base: /etc/crowdsec
 crowdsec_install_dir_agent: /usr/local/bin/
 crowdsec_install_dir_bouncer: /usr/local/bin
+crowdsec_package: crowdsec
+
+crowdsec_country_blocklist: []
+crowdsec_country_blocklist_duration: 1095d
 
 crowdsec_bouncers:
   cs-firewall-bouncer:
     version: latest
+
+crowdsec_scenarios: []
+
+crowdsec_whitelist_ips: []
 
 ## configuration for default bouncers
 crowdsec_bouncers_official:
