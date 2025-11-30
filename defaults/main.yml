@@ -20,6 +20,22 @@ crowdsec_scenarios: []
 
 crowdsec_whitelist_ips: []
 
+crowdsec_gotify_enabled: false
+crowdsec_gotify_url: ""
+crowdsec_gotify_token: ""
+crowdsec_gotify_title: "CrowdSec alert"
+crowdsec_gotify_priority: 5
+
+crowdsec_gotify_notifications: []
+
+crowdsec_gotify_profiles_enabled: false
+crowdsec_gotify_profile_critical_scenarios: []
+crowdsec_gotify_profile_warning_scenarios: []
+crowdsec_gotify_critical_notification_name: "gotify_critical"
+crowdsec_gotify_warning_notification_name: "gotify_warning"
+
+crowdsec_gotify_safe_ip_monitor: []
+
 ## configuration for default bouncers
 crowdsec_bouncers_official:
   crowdsec-firewall-bouncer:

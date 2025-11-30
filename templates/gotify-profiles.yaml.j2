@@ -1,0 +1,29 @@
+# Profiles for Gotify notifications (managed by wit.crowdsec)
+
+{% if crowdsec_gotify_profile_critical_scenarios | default([]) %}
+- name: crowdsec_critical_to_gotify
+  filters:
+    - Alert.Remediation == true
+    - Alert.GetScenario() in [{{ crowdsec_gotify_profile_critical_scenarios | map('tojson') | join(', ') }}]
+  notifications:
+    - {{ crowdsec_gotify_critical_notification_name }}
+{% endif %}
+
+{% if crowdsec_gotify_profile_warning_scenarios | default([]) %}
+- name: crowdsec_http_to_gotify_warning
+  filters:
+    - Alert.Remediation == true
+    - Alert.GetScenario() in [{{ crowdsec_gotify_profile_warning_scenarios | map('tojson') | join(', ') }}]
+  notifications:
+    - {{ crowdsec_gotify_warning_notification_name }}
+{% endif %}
+
+{% if crowdsec_gotify_safe_ip_monitor | default([]) %}
+- name: crowdsec_safe_ip_ban_to_gotify
+  filters:
+    - Alert.Remediation == true
+    - Alert.Source.Scope == "ip"
+    - Alert.Source.Value in [{{ crowdsec_gotify_safe_ip_monitor | map('tojson') | join(', ') }}]
+  notifications:
+    - {{ crowdsec_gotify_critical_notification_name }}
+{% endif %}

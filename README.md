@@ -10,6 +10,30 @@ Any pre-requisites that may not be covered by Ansible itself or the role should 
 
 ## Role Variables
 
+### CrowdSec Gotify notifications
+
+This role can configure a CrowdSec HTTP notification to a Gotify server and deploys `/etc/crowdsec/notifications/gotify.yaml` when enabled.
+
+Variables (from `defaults/main.yml`):
+
+- `crowdsec_gotify_enabled` (bool): enable or disable deployment of the Gotify notification configuration. Default: `false`.
+- `crowdsec_gotify_url` (string): base URL of the Gotify message endpoint, for example `https://gotify.example.com/message`.
+- `crowdsec_gotify_token` (string): Gotify application token used to authenticate the HTTP request.
+- `crowdsec_gotify_title` (string): title used for Gotify messages. Default: `CrowdSec alert`.
+- `crowdsec_gotify_priority` (int): Gotify message priority. Default: `5`.
+ - `crowdsec_gotify_notifications` (list): optional list of additional Gotify HTTP notification definitions. Each item can contain `name`, `url`, `token`, and optional `title`, `priority`, `log_level`, and `filename` keys. When defined, the role renders one notification file per item in `/etc/crowdsec/notifications/`.
+
+Gotify-related CrowdSec profiles (control *when* notifications trigger):
+
+- `crowdsec_gotify_profiles_enabled` (bool): enable management of Gotify-specific CrowdSec profiles by this role. Default: `false`.
+- `crowdsec_gotify_profile_critical_scenarios` (list): list of scenario names (e.g. `crowdsecurity/ssh-bf`) that should send alerts to the critical Gotify notification profile.
+- `crowdsec_gotify_profile_warning_scenarios` (list): list of scenario names that should send alerts to the warning Gotify notification profile.
+- `crowdsec_gotify_critical_notification_name` (string): name of the Gotify notification to use for critical alerts. Default: `gotify_critical`.
+- `crowdsec_gotify_warning_notification_name` (string): name of the Gotify notification to use for warning alerts. Default: `gotify_warning`.
+- `crowdsec_gotify_safe_ip_monitor` (list): list of IP addresses to monitor. Any remediation alert whose source scope is `ip` and whose value is in this list will trigger the critical Gotify notification profile.
+
+When `crowdsec_gotify_enabled` is `true` and the host is Debian, the role renders `templates/gotify-notification.yaml.j2` to `/etc/crowdsec/notifications/gotify.yaml` and reloads the `crowdsec` service so that alerts matching your CrowdSec profiles are sent to Gotify.
+
 A description of the settable variables for this role should go here, including any variables that are in defaults/main.yml, vars/main.yml, and any variables that can/should be set via parameters to the role. Any variables that are read from other roles and/or the global scope (ie. hostvars, group vars, etc.) should be mentioned here as well.
 
 ## Dependencies

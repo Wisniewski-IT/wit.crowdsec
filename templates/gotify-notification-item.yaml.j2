@@ -1,0 +1,13 @@
+type: http
+name: {{ item.name }}
+log_level: {{ item.log_level | default("info") }}
+format: |
+  {
+    "title": "{{ item.title | default(crowdsec_gotify_title) }}",
+    "message": "{% raw %}{{ . | toJson }}{% endraw %}",
+    "priority": {{ item.priority | default(crowdsec_gotify_priority) }}
+  }
+url: "{{ item.url }}?token={{ item.token }}"
+method: POST
+headers:
+  Content-Type: application/json

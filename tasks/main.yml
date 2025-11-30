@@ -149,6 +149,56 @@
   when: ansible_os_family == 'Debian'
   notify: Reload crowdsec
 
+- name: "[Debian] configure CrowdSec Gotify notification when enabled"
+  ansible.builtin.template:
+    src: gotify-notification.yaml.j2
+    dest: /etc/crowdsec/notifications/gotify.yaml
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - ansible_os_family == 'Debian'
+    - crowdsec_gotify_enabled | bool
+  notify: Reload crowdsec
+
+- name: "[Debian] configure multiple CrowdSec Gotify notifications when defined"
+  ansible.builtin.template:
+    src: gotify-notification-item.yaml.j2
+    dest: "/etc/crowdsec/notifications/{{ item.filename | default(item.name) }}.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ crowdsec_gotify_notifications }}"
+  when:
+    - ansible_os_family == 'Debian'
+    - crowdsec_gotify_notifications is defined
+    - crowdsec_gotify_notifications | length > 0
+  notify: Reload crowdsec
+
+- name: "[Debian] ensure CrowdSec profiles directory exists when Gotify profiles are enabled"
+  ansible.builtin.file:
+    path: /etc/crowdsec/profiles
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when:
+    - ansible_os_family == 'Debian'
+    - crowdsec_gotify_profiles_enabled | bool
+
+- name: "[Debian] configure CrowdSec Gotify profiles when enabled and scenarios are defined"
+  ansible.builtin.template:
+    src: gotify-profiles.yaml.j2
+    dest: /etc/crowdsec/profiles/gotify.yaml
+    owner: root
+    group: root
+    mode: "0644"
+  when:
+    - ansible_os_family == 'Debian'
+    - crowdsec_gotify_profiles_enabled | bool
+    - (crowdsec_gotify_profile_critical_scenarios | length > 0) or (crowdsec_gotify_profile_warning_scenarios | length > 0) or (crowdsec_gotify_safe_ip_monitor | length > 0)
+  notify: Reload crowdsec
+
 - name: "[Debian] add CrowdSec bouncers APT repository"
   ansible.builtin.apt_repository:
     repo: deb https://packagecloud.io/crowdsec/{{ item.key }}/{{ ansible_distribution | lower }}/ {{ ansible_distribution_release }} main
@@ -170,3 +220,9 @@
   ignore_errors: true
   loop: "{{ crowdsec_bouncers | dict2items }}"
   when: crowdsec_bouncers is defined and ansible_os_family == 'Debian' and item.key != 'cs-firewall-bouncer'
+
+- name: "[Debian] restart CrowdSec service after configuration changes"
+  ansible.builtin.service:
+    name: crowdsec
+    state: restarted
+  when: ansible_os_family == 'Debian'

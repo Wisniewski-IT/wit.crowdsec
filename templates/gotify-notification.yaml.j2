@@ -1,0 +1,13 @@
+type: http
+name: gotify_default
+log_level: info
+format: |
+  {
+    "title": "{{ crowdsec_gotify_title }}",
+    "message": "{% raw %}{{ . | toJson }}{% endraw %}",
+    "priority": {{ crowdsec_gotify_priority }}
+  }
+url: "{{ crowdsec_gotify_url }}?token={{ crowdsec_gotify_token }}"
+method: POST
+headers:
+  Content-Type: application/json
