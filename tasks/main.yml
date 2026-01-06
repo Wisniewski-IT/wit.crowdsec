@@ -13,22 +13,22 @@
     update_cache: true
   environment:
     DEBIAN_FRONTEND: noninteractive
-  when: ansible_os_family == 'Debian'
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: "[Debian] add CrowdSec APT key"
   ansible.builtin.apt_key:
     url: https://packagecloud.io/crowdsec/crowdsec/gpgkey
     state: present
-  when: ansible_os_family == 'Debian'
+  when: ansible_facts['os_family'] == 'Debian'
 
 # https://packagecloud.io/crowdsec/crowdsec/install#manual-deb
 - name: "[Debian] add CrowdSec APT repository"
   ansible.builtin.apt_repository:
-    repo: deb https://packagecloud.io/crowdsec/crowdsec/{{ ansible_distribution | lower }}/ {{ ansible_distribution_release }} main
+    repo: deb https://packagecloud.io/crowdsec/crowdsec/{{ ansible_facts['distribution'] | lower }}/ {{ ansible_facts['distribution_release'] }} main
     state: present
     filename: crowdsec
     update_cache: true
-  when: ansible_os_family == 'Debian'
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: "[Debian] install dependencies for CrowdSec"
   ansible.builtin.apt:
@@ -42,7 +42,7 @@
     force_apt_get: true
   environment:
     DEBIAN_FRONTEND: noninteractive
-  when: ansible_os_family == 'Debian'
+  when: ansible_facts['os_family'] == 'Debian'
 
 - name: "[Debian] install CrowdSec package in production"
   ansible.builtin.apt:
@@ -54,13 +54,13 @@
   environment:
     DEBIAN_FRONTEND: noninteractive
   register: crowdsec_install_result
-  when: ansible_os_family == 'Debian' and molecule_yml is not defined
+  when: ansible_facts['os_family'] == 'Debian' and molecule_yml is not defined
 
 - name: "[Debian] download CrowdSec package in molecule tests"
   ansible.builtin.get_url:
     url: https://packagecloud.io/crowdsec/crowdsec/packages/ubuntu/noble/crowdsec_1.6.8_amd64.deb/download.deb
     dest: /tmp/crowdsec.deb
-  when: ansible_os_family == 'Debian' and molecule_yml is defined
+  when: ansible_facts['os_family'] == 'Debian' and molecule_yml is defined
 
 - name: "[Debian] install CrowdSec package dependencies in molecule tests"
   ansible.builtin.apt:
@@ -68,24 +68,24 @@
       - libc6
       - libsystemd0
     state: present
-  when: ansible_os_family == 'Debian' and molecule_yml is defined
+  when: ansible_facts['os_family'] == 'Debian' and molecule_yml is defined
 
 - name: "[Debian] install CrowdSec package in molecule tests"
   ansible.builtin.command: dpkg --unpack /tmp/crowdsec.deb
   register: crowdsec_install_result
   ignore_errors: true
-  when: ansible_os_family == 'Debian' and molecule_yml is defined
+  when: ansible_facts['os_family'] == 'Debian' and molecule_yml is defined
 
 - name: "[Debian] configure CrowdSec package in molecule tests"
   ansible.builtin.command: dpkg --configure --force-depends crowdsec
   register: crowdsec_configure_result
   ignore_errors: true
-  when: ansible_os_family == 'Debian' and molecule_yml is defined
+  when: ansible_facts['os_family'] == 'Debian' and molecule_yml is defined
 
 - name: "Debug CrowdSec installation result"
   ansible.builtin.debug:
     var: crowdsec_install_result
-  when: ansible_os_family == 'Debian' and crowdsec_install_result is defined
+  when: ansible_facts['os_family'] == 'Debian' and crowdsec_install_result is defined
 
 - name: "[Debian] CrowdSec enroll instance to console"
   ansible.builtin.command: "cscli console enroll {{ crowdsec_console_token }}"
@@ -102,14 +102,14 @@
   environment:
     DEBIAN_FRONTEND: noninteractive
   when:
-    - ansible_os_family == 'Debian'
+    - ansible_facts['os_family'] == 'Debian'
     - crowdsec_bouncers is defined
     - "'cs-firewall-bouncer' in crowdsec_bouncers"
 
 - name: "[Debian] update CrowdSec hub when country blocklist is defined"
   ansible.builtin.command: cscli hub update
   when:
-    - ansible_os_family == 'Debian'
+    - ansible_facts['os_family'] == 'Debian'
     - crowdsec_country_blocklist is defined
     - crowdsec_country_blocklist | length > 0
 
@@ -118,7 +118,7 @@
   register: crowdsec_geoip_install
   failed_when: false
   when:
-    - ansible_os_family == 'Debian'
+    - ansible_facts['os_family'] == 'Debian'
     - crowdsec_country_blocklist is defined
     - crowdsec_country_blocklist | length > 0
 
@@ -126,7 +126,7 @@
   ansible.builtin.command: "cscli decisions add --scope Country --value {{ item }} --duration {{ crowdsec_country_blocklist_duration }}"
   loop: "{{ crowdsec_country_blocklist }}"
   when:
-    - ansible_os_family == 'Debian'
+    - ansible_facts['os_family'] == 'Debian'
     - crowdsec_country_blocklist is defined
     - crowdsec_country_blocklist | length > 0
 
@@ -146,7 +146,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: ansible_os_family == 'Debian'
+  when: ansible_facts['os_family'] == 'Debian'
   notify: Reload crowdsec
 
 - name: "[Debian] configure CrowdSec Gotify notification when enabled"
@@ -157,7 +157,7 @@
     group: root
     mode: "0644"
   when:
-    - ansible_os_family == 'Debian'
+    - ansible_facts['os_family'] == 'Debian'
     - crowdsec_gotify_enabled | bool
   notify: Reload crowdsec
 
@@ -170,7 +170,7 @@
     mode: "0644"
   loop: "{{ crowdsec_gotify_notifications }}"
   when:
-    - ansible_os_family == 'Debian'
+    - ansible_facts['os_family'] == 'Debian'
     - crowdsec_gotify_notifications is defined
     - crowdsec_gotify_notifications | length > 0
   notify: Reload crowdsec
@@ -183,7 +183,7 @@
     group: root
     mode: "0755"
   when:
-    - ansible_os_family == 'Debian'
+    - ansible_facts['os_family'] == 'Debian'
     - crowdsec_gotify_profiles_enabled | bool
 
 - name: "[Debian] configure CrowdSec Gotify profiles when enabled and scenarios are defined"
@@ -194,19 +194,19 @@
     group: root
     mode: "0644"
   when:
-    - ansible_os_family == 'Debian'
+    - ansible_facts['os_family'] == 'Debian'
     - crowdsec_gotify_profiles_enabled | bool
     - (crowdsec_gotify_profile_critical_scenarios | length > 0) or (crowdsec_gotify_profile_warning_scenarios | length > 0) or (crowdsec_gotify_safe_ip_monitor | length > 0)
   notify: Reload crowdsec
 
 - name: "[Debian] add CrowdSec bouncers APT repository"
   ansible.builtin.apt_repository:
-    repo: deb https://packagecloud.io/crowdsec/{{ item.key }}/{{ ansible_distribution | lower }}/ {{ ansible_distribution_release }} main
+    repo: deb https://packagecloud.io/crowdsec/{{ item.key }}/{{ ansible_facts['distribution'] | lower }}/ {{ ansible_facts['distribution_release'] }} main
     state: present
     filename: "{{ item.key }}"
     update_cache: true
   loop: "{{ crowdsec_bouncers | dict2items }}"
-  when: crowdsec_bouncers is defined and ansible_os_family == 'Debian' and item.key != 'cs-firewall-bouncer'
+  when: crowdsec_bouncers is defined and ansible_facts['os_family'] == 'Debian' and item.key != 'cs-firewall-bouncer'
 
 - name: "[Debian] install CrowdSec bouncers"
   ansible.builtin.apt:
@@ -219,10 +219,10 @@
   register: bouncer_install_result
   ignore_errors: true
   loop: "{{ crowdsec_bouncers | dict2items }}"
-  when: crowdsec_bouncers is defined and ansible_os_family == 'Debian' and item.key != 'cs-firewall-bouncer'
+  when: crowdsec_bouncers is defined and ansible_facts['os_family'] == 'Debian' and item.key != 'cs-firewall-bouncer'
 
 - name: "[Debian] restart CrowdSec service after configuration changes"
   ansible.builtin.service:
     name: crowdsec
     state: restarted
-  when: ansible_os_family == 'Debian'
+  when: ansible_facts['os_family'] == 'Debian'
