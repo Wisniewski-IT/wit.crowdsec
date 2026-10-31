@@ -6,6 +6,35 @@
     tasks_from: checkhostip
   when: molecule_yml is not defined
 
+- name: "[Debian] disable CrowdSec when crowdsec_enabled is false"
+  block:
+    - name: "[Debian] stop and disable CrowdSec service"
+      ansible.builtin.service:
+        name: crowdsec
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: "[Debian] stop and disable CrowdSec firewall bouncer service"
+      ansible.builtin.service:
+        name: crowdsec-firewall-bouncer
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: "[Debian] stop and disable cs-firewall-bouncer service"
+      ansible.builtin.service:
+        name: cs-firewall-bouncer
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: "[Debian] end wit.crowdsec role when disabled"
+      ansible.builtin.meta: end_host
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - not (crowdsec_enabled | default(true) | bool)
+
 - name: "[Debian] install apt-utils"
   ansible.builtin.apt:
     name: apt-utils
@@ -13,22 +42,28 @@
     update_cache: true
   environment:
     DEBIAN_FRONTEND: noninteractive
-  when: ansible_facts['os_family'] == 'Debian'
-
-- name: "[Debian] add CrowdSec APT key"
-  ansible.builtin.apt_key:
-    url: https://packagecloud.io/crowdsec/crowdsec/gpgkey
-    state: present
-  when: ansible_facts['os_family'] == 'Debian'
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - crowdsec_enabled | default(true) | bool
 
 # https://packagecloud.io/crowdsec/crowdsec/install#manual-deb
+# deb822: keyring + repo in one task (apt-key is gone on newer releases)
 - name: "[Debian] add CrowdSec APT repository"
-  ansible.builtin.apt_repository:
-    repo: deb https://packagecloud.io/crowdsec/crowdsec/{{ ansible_facts['distribution'] | lower }}/ {{ ansible_facts['distribution_release'] }} main
+  ansible.builtin.deb822_repository:
+    name: crowdsec
+    types: deb
+    uris: >-
+      {{
+        'https://packagecloud.io/crowdsec/crowdsec/'
+        ~ ansible_facts['distribution'] | lower
+      }}
+    suites: "{{ crowdsec_apt_release }}"
+    components: main
+    signed_by: https://packagecloud.io/crowdsec/crowdsec/gpgkey
     state: present
-    filename: crowdsec
-    update_cache: true
-  when: ansible_facts['os_family'] == 'Debian'
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - crowdsec_enabled | default(true) | bool
 
 - name: "[Debian] install dependencies for CrowdSec"
   ansible.builtin.apt:
@@ -42,7 +77,9 @@
     force_apt_get: true
   environment:
     DEBIAN_FRONTEND: noninteractive
-  when: ansible_facts['os_family'] == 'Debian'
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - crowdsec_enabled | default(true) | bool
 
 - name: "[Debian] install CrowdSec package in production"
   ansible.builtin.apt:
@@ -54,7 +91,10 @@
   environment:
     DEBIAN_FRONTEND: noninteractive
   register: crowdsec_install_result
-  when: ansible_facts['os_family'] == 'Debian' and molecule_yml is not defined
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - crowdsec_enabled | default(true) | bool
+    - molecule_yml is not defined
 
 - name: "[Debian] download CrowdSec package in molecule tests"
   ansible.builtin.get_url:
@@ -103,6 +143,7 @@
     DEBIAN_FRONTEND: noninteractive
   when:
     - ansible_facts['os_family'] == 'Debian'
+    - crowdsec_enabled | default(true) | bool
     - crowdsec_bouncers is defined
     - "'cs-firewall-bouncer' in crowdsec_bouncers"
 
@@ -110,6 +151,7 @@
   ansible.builtin.command: cscli hub update
   when:
     - ansible_facts['os_family'] == 'Debian'
+    - crowdsec_enabled | default(true) | bool
     - crowdsec_country_blocklist is defined
     - crowdsec_country_blocklist | length > 0
 
@@ -122,23 +164,6 @@
     - crowdsec_country_blocklist is defined
     - crowdsec_country_blocklist | length > 0
 
-- name: "[Debian] add CrowdSec country blocklist decisions"
-  ansible.builtin.command: "cscli decisions add --scope Country --value {{ item }} --duration {{ crowdsec_country_blocklist_duration }}"
-  loop: "{{ crowdsec_country_blocklist }}"
-  when:
-    - ansible_facts['os_family'] == 'Debian'
-    - crowdsec_country_blocklist is defined
-    - crowdsec_country_blocklist | length > 0
-
-- name: "Install additional CrowdSec scenarios when configured"
-  ansible.builtin.command: "cscli scenarios install {{ item }}"
-  loop: "{{ crowdsec_scenarios }}"
-  register: crowdsec_scenarios_install
-  failed_when: false
-  when:
-    - crowdsec_scenarios is defined
-    - crowdsec_scenarios | length > 0
-
 - name: "[Debian] manage CrowdSec IP whitelist"
   ansible.builtin.template:
     src: whitelists.yaml.j2
@@ -146,7 +171,93 @@
     owner: root
     group: root
     mode: "0644"
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - crowdsec_enabled | default(true) | bool
+  notify: Reload crowdsec
+
+- name: "[Debian] ensure CrowdSec Local API is reachable before cscli operations"
+  block:
+    - name: "[Debian] ensure CrowdSec service is started before cscli operations"
+      ansible.builtin.service:
+        name: crowdsec
+        state: started
+
+    - name: "[Debian] wait for CrowdSec Local API to be reachable"
+      ansible.builtin.wait_for:
+        host: "{{ crowdsec_lapi_host }}"
+        port: "{{ crowdsec_lapi_port }}"
+        timeout: 60
+  rescue:
+    - name: "[Debian] read CrowdSec service status"
+      ansible.builtin.command: systemctl status crowdsec --no-pager -l
+      register: crowdsec_systemctl_status
+      changed_when: false
+      failed_when: false
+
+    - name: "[Debian] read CrowdSec journal logs"
+      ansible.builtin.command: journalctl -u crowdsec -n 200 --no-pager
+      register: crowdsec_journal
+      changed_when: false
+      failed_when: false
+
+    - name: "[Debian] fail with CrowdSec diagnostics"
+      ansible.builtin.fail:
+        msg: |
+          CrowdSec Local API is not reachable at {{ crowdsec_lapi_host }}:{{ crowdsec_lapi_port }}.
+
+          systemctl status crowdsec:
+          {{ crowdsec_systemctl_status.stdout | default('') }}
+
+          journalctl -u crowdsec -n 200:
+          {{ crowdsec_journal.stdout | default('') }}
   when: ansible_facts['os_family'] == 'Debian'
+
+- name: "[Debian] add CrowdSec country blocklist decisions"
+  ansible.builtin.command: "cscli decisions add --scope Country --value {{ item }} --duration {{ crowdsec_country_blocklist_duration }}"
+  loop: "{{ crowdsec_country_blocklist }}"
+  changed_when: false
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - crowdsec_country_blocklist is defined
+    - crowdsec_country_blocklist | length > 0
+
+- name: "Disable CrowdSec collections when configured"
+  ansible.builtin.command: "cscli collections disable {{ item }}"
+  loop: "{{ crowdsec_collections_disabled | default([]) }}"
+  register: crowdsec_collections_disable
+  failed_when: false
+  changed_when: false
+  when:
+    - crowdsec_enabled | default(true) | bool
+    - (crowdsec_collections_disabled | default([])) | length > 0
+  notify: Reload crowdsec
+
+- name: "Set CrowdSec enabled scenarios list"
+  ansible.builtin.set_fact:
+    crowdsec_scenarios_enabled_effective: >-
+      {{ crowdsec_scenarios_enabled
+         | default(crowdsec_scenarios | default([])) }}
+
+- name: "Install additional CrowdSec scenarios when configured"
+  ansible.builtin.command: "cscli scenarios install {{ item }}"
+  loop: "{{ crowdsec_scenarios_enabled_effective }}"
+  register: crowdsec_scenarios_install
+  failed_when: false
+  changed_when: false
+  when:
+    - crowdsec_enabled | default(true) | bool
+    - crowdsec_scenarios_enabled_effective | length > 0
+
+- name: "Disable CrowdSec scenarios when configured"
+  ansible.builtin.command: "cscli scenarios disable {{ item }}"
+  loop: "{{ crowdsec_scenarios_disabled | default([]) }}"
+  register: crowdsec_scenarios_disable
+  failed_when: false
+  changed_when: false
+  when:
+    - crowdsec_enabled | default(true) | bool
+    - (crowdsec_scenarios_disabled | default([])) | length > 0
   notify: Reload crowdsec
 
 - name: "[Debian] configure CrowdSec Gotify notification when enabled"

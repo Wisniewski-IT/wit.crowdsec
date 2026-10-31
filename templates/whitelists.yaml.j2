@@ -1,3 +1,5 @@
+name: wit/managed-whitelists
+description: "private ipv4/ipv6 ip/ranges and managed whitelist"
 whitelist:
   reason: "private ipv4/ipv6 ip/ranges and managed whitelist"
   ip:
@@ -10,5 +12,10 @@ whitelist:
     - "192.168.0.0/16"
     - "10.0.0.0/8"
     - "172.16.0.0/12"
-  # expression:
-  #   - "'foo.com' in evt.Meta.source_ip.reverse"
+{% set _whitelist_expressions = crowdsec_whitelist_expressions | default([]) %}
+{% if (_whitelist_expressions is sequence) and not (_whitelist_expressions is string) and (_whitelist_expressions | length > 0) %}
+  expression:
+{% for expr in _whitelist_expressions %}
+    - "{{ expr }}"
+{% endfor %}
+{% endif %}
