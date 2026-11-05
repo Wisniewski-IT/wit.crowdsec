@@ -87,7 +87,6 @@
     state: present
     update_cache: true
     force_apt_get: true
-    allow_unauthenticated: true
   environment:
     DEBIAN_FRONTEND: noninteractive
   register: crowdsec_install_result
@@ -324,7 +323,6 @@
     name: "{{ item.key }}"
     state: present
     force_apt_get: true
-    allow_unauthenticated: true
   environment:
     DEBIAN_FRONTEND: noninteractive
   register: bouncer_install_result
