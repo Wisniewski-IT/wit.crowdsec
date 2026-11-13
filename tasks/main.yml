@@ -222,11 +222,11 @@
     - crowdsec_country_blocklist | length > 0
 
 - name: "Disable CrowdSec collections when configured"
-  ansible.builtin.command: "cscli collections disable {{ item }}"
+  ansible.builtin.command: "cscli collections remove {{ item }} --force"
   loop: "{{ crowdsec_collections_disabled | default([]) }}"
   register: crowdsec_collections_disable
   failed_when: false
-  changed_when: false
+  changed_when: crowdsec_collections_disable.rc == 0
   when:
     - crowdsec_enabled | default(true) | bool
     - (crowdsec_collections_disabled | default([])) | length > 0
@@ -249,11 +249,11 @@
     - crowdsec_scenarios_enabled_effective | length > 0
 
 - name: "Disable CrowdSec scenarios when configured"
-  ansible.builtin.command: "cscli scenarios disable {{ item }}"
+  ansible.builtin.command: "cscli scenarios remove {{ item }} --force"
   loop: "{{ crowdsec_scenarios_disabled | default([]) }}"
   register: crowdsec_scenarios_disable
   failed_when: false
-  changed_when: false
+  changed_when: crowdsec_scenarios_disable.rc == 0
   when:
     - crowdsec_enabled | default(true) | bool
     - (crowdsec_scenarios_disabled | default([])) | length > 0
