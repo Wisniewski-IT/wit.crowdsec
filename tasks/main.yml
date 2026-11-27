@@ -29,6 +29,19 @@
         enabled: false
       failed_when: false
 
+    - name: "[Debian] stop and disable CrowdSec hub update timer"
+      ansible.builtin.service:
+        name: crowdsec-hubupdate.timer
+        state: stopped
+        enabled: false
+      failed_when: false
+
+    - name: "[Debian] stop CrowdSec hub update service"
+      ansible.builtin.service:
+        name: crowdsec-hubupdate.service
+        state: stopped
+      failed_when: false
+
     - name: "[Debian] end wit.crowdsec role when disabled"
       ansible.builtin.meta: end_host
   when:
